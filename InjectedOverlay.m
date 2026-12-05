@@ -51,7 +51,7 @@ static MCSetting *ModeS(NSString *n, NSArray<NSString *> *modes, NSInteger idx) 
 static MCModule *Module(NSString *n, BOOL on, NSArray<MCSetting *> *settings) {
     MCModule *m = [MCModule new]; m.name = n; m.enabled = on; m.settings = settings ?: @[]; return m;
 }
-static MCCategory *Category(NSString *n, NSArray<MCModule *> *mods) {
+static MCCategory *MakeCategory(NSString *n, NSArray<MCModule *> *mods) {
     MCCategory *c = [MCCategory new]; c.name = n; c.modules = mods; return c;
 }
 
@@ -147,12 +147,12 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     MCModule *antiAFK = Module(@"AntiAFK", NO, @[ ToggleS(@"自动跳跃", YES) ]);
 
     return @[
-        Category(@"战斗", @[ killAura, reach, velocity, autoClicker ]),
-        Category(@"移动", @[ fly, speed, noFall, longJump ]),
-        Category(@"玩家", @[ autoArmor, fastPlace, noSlow ]),
-        Category(@"渲染", @[ esp, tracers, nameTags, fullBright ]),
-        Category(@"世界", @[ xRay, fastBreak ]),
-        Category(@"其他", @[ autoRespawn, antiAFK ]),
+        MakeCategory(@"战斗", @[ killAura, reach, velocity, autoClicker ]),
+        MakeCategory(@"移动", @[ fly, speed, noFall, longJump ]),
+        MakeCategory(@"玩家", @[ autoArmor, fastPlace, noSlow ]),
+        MakeCategory(@"渲染", @[ esp, tracers, nameTags, fullBright ]),
+        MakeCategory(@"世界", @[ xRay, fastBreak ]),
+        MakeCategory(@"其他", @[ autoRespawn, antiAFK ]),
     ];
 }
 
