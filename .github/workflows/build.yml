@@ -17,7 +17,7 @@ jobs:
           clang -dynamiclib -arch arm64 \
             -isysroot "$SDK" \
             -fobjc-arc \
-            -framework UIKit -framework Foundation -framework QuartzCore \
+            -framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
             -o InjectedOverlay.dylib \
             InjectedOverlay.m InjectMain.m
           ls -la InjectedOverlay.dylib
