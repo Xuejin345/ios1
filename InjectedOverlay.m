@@ -66,7 +66,6 @@ static const void *kModuleKey     = &kModuleKey;
 static const void *kSettingKey    = &kSettingKey;
 static const void *kValueKey      = &kValueKey;
 static const void *kIsShortcutKey = &kIsShortcutKey;
-
 #pragma mark - 主类
 
 @interface InjectedOverlay ()
@@ -79,11 +78,16 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *categoryButtons;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *shortcutButtons;
 @property (nonatomic, strong) NSArray<MCCategory *> *categories;
+
+@property (nonatomic, strong) UIView *statusHUD;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, UILabel *> *statusLabels;
+@property (nonatomic, strong) UILabel *toast;
+
 @property (nonatomic, assign) NSInteger selectedCategory;
 @property (nonatomic, assign) BOOL panelVisible;
 @property (nonatomic, assign) CGPoint dragStart;
 @property (nonatomic, assign) CGPoint dragOffset;
-- (void)addDragTo:(UIView *)view;
+- (void)addTapAndDragTo:(UIView *)view tap:(SEL)tapSel;
 - (void)addPanTo:(UIView *)view;
 @end
 
@@ -102,6 +106,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         _categories = [self buildModel];
         _selectedCategory = 0;
         _shortcutButtons = [NSMutableDictionary dictionary];
+        _statusLabels = [NSMutableDictionary dictionary];
     }
     return self;
 }
@@ -155,7 +160,6 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         MakeCategory(@"其他", @[ autoRespawn, antiAFK ]),
     ];
 }
-
 #pragma mark - 窗口 & 悬浮球
 
 - (UIWindowScene *)activeWindowScene {
@@ -191,6 +195,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         self.window = win;
 
         [self buildSprite];
+        [self refreshStatusHUD];
     });
 }
 
@@ -200,6 +205,11 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         [self.shortcutButtons removeAllObjects];
         [self.backdrop removeFromSuperview];
         self.backdrop = nil;
+        [self.statusHUD removeFromSuperview];
+        self.statusHUD = nil;
+        [self.statusLabels removeAllObjects];
+        [self.toast removeFromSuperview];
+        self.toast = nil;
         self.window.hidden = YES;
         self.window = nil;
         self.panel = nil;
@@ -226,21 +236,20 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     btn.layer.shadowRadius = 6;
     btn.layer.shadowOffset = CGSizeZero;
 
-    [btn setTitle:@"✚" forState:UIControlStateNormal];
-    btn.titleLabel.font = [UIFont systemFontOfSize:25 weight:UIFontWeightBold];
+    // 蓝色 S
+    [btn setTitle:@"S" forState:UIControlStateNormal];
+    btn.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
     [btn setTitleColor:Accent() forState:UIControlStateNormal];
 
-    [btn addTarget:self action:@selector(onSpriteTap) forControlEvents:UIControlEventTouchUpInside];
-    [self addDragTo:btn];
+    [self addTapAndDragTo:btn tap:@selector(onSpriteTapGesture:)];
     [self.window.rootViewController.view addSubview:btn];
     self.spriteButton = btn;
 }
 
-- (void)onSpriteTap {
+- (void)onSpriteTapGesture:(UITapGestureRecognizer *)g {
     if (self.panelVisible) [self closePanel];
     else [self openPanel];
 }
-
 #pragma mark - 面板
 
 - (void)buildPanel {
@@ -315,7 +324,6 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         b.tag = i;
         b.layer.cornerRadius = 6;
         b.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-        b.titleEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 0);
         [b setTitle:self.categories[i].name forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont systemFontOfSize:13];
         [b addTarget:self action:@selector(onCategoryTap:) forControlEvents:UIControlEventTouchUpInside];
@@ -506,7 +514,6 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 
     return row;
 }
-
 #pragma mark - 回调
 
 - (void)onModuleBarTap:(UIButton *)btn {
@@ -514,6 +521,8 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     m.enabled = !m.enabled;
     [self refreshShortcut:m];
     [self reloadContent];
+    [self showToast:[NSString stringWithFormat:@"%@ %@", m.enabled ? @"已开启" : @"已关闭", m.name]];
+    [self refreshStatusHUD];
     NSLog(@"[Overlay] %@ -> %@", m.name, m.enabled ? @"ON" : @"OFF");
 }
 
@@ -579,10 +588,9 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     btn.layer.borderWidth = 1;
     btn.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     btn.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    [btn addTarget:self action:@selector(onShortcutTap:) forControlEvents:UIControlEventTouchUpInside];
+    [self addTapAndDragTo:btn tap:@selector(onShortcutTapGesture:)];
     objc_setAssociatedObject(btn, kModuleKey, mod, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(btn, kIsShortcutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [self addDragTo:btn];
     [self styleShortcut:btn forModule:mod];
     return btn;
 }
@@ -606,13 +614,158 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     if (btn) [self styleShortcut:btn forModule:mod];
 }
 
-- (void)onShortcutTap:(UIButton *)btn {
+- (void)onShortcutTapGesture:(UITapGestureRecognizer *)g {
+    UIButton *btn = (UIButton *)g.view;
     MCModule *m = objc_getAssociatedObject(btn, kModuleKey);
     m.enabled = !m.enabled;
     [self styleShortcut:btn forModule:m];
+    [self showToast:[NSString stringWithFormat:@"%@ %@", m.enabled ? @"已开启" : @"已关闭", m.name]];
+    [self refreshStatusHUD];
     NSLog(@"[Overlay] 快捷键触发 %@ -> %@", m.name, m.enabled ? @"ON" : @"OFF");
 }
 
+#pragma mark - 右下角提示
+
+- (void)showToast:(NSString *)text {
+    if (!self.window) return;
+    if (!self.toast) {
+        self.toast = [[UILabel alloc] init];
+        self.toast.textAlignment = NSTextAlignmentCenter;
+        self.toast.textColor = [UIColor whiteColor];
+        self.toast.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        self.toast.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.8];
+        self.toast.layer.cornerRadius = 15;
+        self.toast.clipsToBounds = YES;
+    }
+    self.toast.text = text;
+    CGSize size = [text sizeWithAttributes:@{NSFontAttributeName: self.toast.font}];
+    CGFloat w = size.width + 28, h = 30;
+    CGSize ss = [UIScreen mainScreen].bounds.size;
+    CGFloat bottomInset = 0;
+    if (@available(iOS 11.0, *)) bottomInset = self.window.safeAreaInsets.bottom;
+    self.toast.frame = CGRectMake(ss.width - w - 16, ss.height - h - bottomInset - 70, w, h);
+    [self.window.rootViewController.view addSubview:self.toast];
+
+    [self.toast.layer removeAllAnimations];
+    self.toast.alpha = 0;
+    self.toast.transform = CGAffineTransformMakeTranslation(0, 10);
+    [UIView animateWithDuration:0.18 animations:^{
+        self.toast.alpha = 1;
+        self.toast.transform = CGAffineTransformIdentity;
+    }];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideToast) object:nil];
+    [self performSelector:@selector(hideToast) withObject:nil afterDelay:0.9];
+}
+
+- (void)hideToast {
+    if (!self.toast) return;
+    [UIView animateWithDuration:0.18 animations:^{
+        self.toast.alpha = 0;
+        self.toast.transform = CGAffineTransformMakeTranslation(0, 10);
+    } completion:^(BOOL finished) {
+        [self.toast removeFromSuperview];
+    }];
+}
+
+#pragma mark - 右上角状态列表（长的在上，短的在下）
+
+- (NSArray<MCModule *> *)enabledModulesSorted {
+    NSMutableArray *arr = [NSMutableArray array];
+    for (MCCategory *cat in self.categories) {
+        for (MCModule *m in cat.modules) {
+            if (m.enabled) [arr addObject:m];
+        }
+    }
+    [arr sortUsingComparator:^NSComparisonResult(MCModule *a, MCModule *b) {
+        if (a.name.length != b.name.length) {
+            return a.name.length > b.name.length ? NSOrderedAscending : NSOrderedDescending;
+        }
+        return [a.name compare:b.name];
+    }];
+    return arr;
+}
+
+- (void)refreshStatusHUD {
+    if (!self.window) return;
+    if (!self.statusHUD) {
+        self.statusHUD = [[UIView alloc] init];
+        [self.window.rootViewController.view addSubview:self.statusHUD];
+    }
+
+    NSArray *enabled = [self enabledModulesSorted];
+    NSSet *enabledNames = [NSSet setWithArray:[enabled valueForKey:@"name"]];
+
+    // 关闭的：滑走
+    for (NSString *name in [self.statusLabels allKeys]) {
+        if (![enabledNames containsObject:name]) {
+            UILabel *l = self.statusLabels[name];
+            [UIView animateWithDuration:0.18 animations:^{
+                l.alpha = 0;
+                l.transform = CGAffineTransformMakeTranslation(40, 0);
+            } completion:^(BOOL finished) {
+                [l removeFromSuperview];
+                [self.statusLabels removeObjectForKey:name];
+                [self layoutStatusHUD];
+            }];
+        }
+    }
+
+    // 新开启的：滑入
+    for (MCModule *m in enabled) {
+        if (!self.statusLabels[m.name]) {
+            UILabel *l = [[UILabel alloc] init];
+            l.text = [NSString stringWithFormat:@"● %@", m.name];
+            l.textColor = Accent();
+            l.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+            l.textAlignment = NSTextAlignmentRight;
+            l.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.7];
+            l.layer.cornerRadius = 12;
+            l.clipsToBounds = YES;
+            [l sizeToFit];
+            l.alpha = 0;
+            l.transform = CGAffineTransformMakeTranslation(40, 0);
+            self.statusLabels[m.name] = l;
+            [self.statusHUD addSubview:l];
+            [UIView animateWithDuration:0.18 animations:^{
+                l.alpha = 1;
+                l.transform = CGAffineTransformIdentity;
+            }];
+        }
+    }
+
+    [self layoutStatusHUD];
+}
+
+- (void)layoutStatusHUD {
+    NSArray *enabled = [self enabledModulesSorted];
+    CGFloat rowH = 24, gap = 4;
+
+    CGFloat maxW = 60;
+    for (MCModule *m in enabled) {
+        UILabel *l = self.statusLabels[m.name];
+        if (!l) continue;
+        [l sizeToFit];
+        maxW = MAX(maxW, l.bounds.size.width + 16);
+    }
+
+    CGFloat w = maxW;
+    CGFloat totalH = enabled.count * (rowH + gap) - gap;
+    CGSize ss = [UIScreen mainScreen].bounds.size;
+    CGFloat topInset = 0;
+    if (@available(iOS 11.0, *)) topInset = self.window.safeAreaInsets.top;
+    self.statusHUD.frame = CGRectMake(ss.width - w - 12, topInset + 12, w, MAX(totalH, 0));
+
+    CGFloat y = 0;
+    for (MCModule *m in enabled) {
+        UILabel *l = self.statusLabels[m.name];
+        if (!l) continue;
+        [UIView animateWithDuration:0.18 animations:^{
+            l.frame = CGRectMake(0, y, w, rowH);
+        }];
+        y += rowH + gap;
+    }
+    self.statusHUD.hidden = (enabled.count == 0);
+}
 #pragma mark - 面板开关动画
 
 - (void)openPanel {
@@ -661,9 +814,12 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 
 #pragma mark - 拖动
 
-- (void)addDragTo:(UIView *)view {
+- (void)addTapAndDragTo:(UIView *)view tap:(SEL)tapSel {
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:tapSel];
     UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(onLongPressDrag:)];
-    lp.minimumPressDuration = 0.18;
+    lp.minimumPressDuration = 0.2;
+    [tap requireGestureRecognizerToFail:lp];
+    [view addGestureRecognizer:tap];
     [view addGestureRecognizer:lp];
 }
 
@@ -672,6 +828,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     [view addGestureRecognizer:pan];
 }
 
+// 长按拖动：拖到哪儿停哪儿，不贴边
 - (void)onLongPressDrag:(UILongPressGestureRecognizer *)g {
     UIView *v = g.view;
     if (g.state == UIGestureRecognizerStateBegan) {
@@ -686,12 +843,6 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         c.x = MIN(MAX(c.x, v.bounds.size.width / 2), ss.width - v.bounds.size.width / 2);
         c.y = MIN(MAX(c.y, v.bounds.size.height / 2), ss.height - v.bounds.size.height / 2);
         v.center = c;
-    } else if (g.state == UIGestureRecognizerStateEnded ||
-               g.state == UIGestureRecognizerStateCancelled) {
-        CGSize ss = [UIScreen mainScreen].bounds.size;
-        CGFloat edge = v.bounds.size.width / 2 + 8;
-        if (v.center.x < ss.width / 2) v.center = CGPointMake(edge, v.center.y);
-        else v.center = CGPointMake(ss.width - edge, v.center.y);
     }
 }
 
