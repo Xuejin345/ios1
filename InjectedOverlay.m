@@ -80,6 +80,7 @@ static const void *kModuleKey     = &kModuleKey;
 static const void *kSettingKey    = &kSettingKey;
 static const void *kValueKey      = &kValueKey;
 static const void *kIsShortcutKey = &kIsShortcutKey;
+
 #pragma mark - 主类
 
 @interface InjectedOverlay ()
@@ -92,10 +93,8 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *categoryButtons;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *shortcutButtons;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *toasts;
-
 @property (nonatomic, strong) UIView *statusHUD;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UILabel *> *statusLabels;
-
 @property (nonatomic, strong) NSArray<MCCategory *> *categories;
 @property (nonatomic, assign) NSInteger selectedCategory;
 @property (nonatomic, assign) BOOL panelVisible;
@@ -174,7 +173,9 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         MakeCategory(@"世界", @[ xRay, fastBreak ]),
         MakeCategory(@"其他", @[ autoRespawn, antiAFK ]),
     ];
-    #pragma mark - 窗口 & 悬浮球
+}
+
+#pragma mark - 窗口 & 悬浮球
 
 - (UIWindowScene *)activeWindowScene {
     for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
@@ -263,6 +264,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     if (self.panelVisible) [self closePanel];
     else [self openPanel];
 }
+
 #pragma mark - 面板
 
 - (void)buildPanel {
@@ -527,6 +529,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 
     return row;
 }
+
 #pragma mark - 回调
 
 - (void)onModuleBarTap:(UIButton *)btn {
@@ -637,7 +640,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     NSLog(@"[Overlay] 快捷键触发 %@ -> %@", m.name, m.enabled ? @"ON" : @"OFF");
 }
 
-#pragma mark - 右下角提示（可堆叠、丝滑淡出）
+#pragma mark - 右下角提示
 
 - (void)showToast:(NSString *)text {
     if (!self.window) return;
@@ -703,7 +706,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     }];
 }
 
-#pragma mark - 右上角状态列表（弹簧动画，长的在上）
+#pragma mark - 右上角状态列表（弹簧动画）
 
 - (NSArray<MCModule *> *)enabledModulesSorted {
     NSMutableArray *arr = [NSMutableArray array];
@@ -820,7 +823,6 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     self.statusHUD.hidden = (enabled.count == 0);
 }
 
-}
 #pragma mark - 面板开关动画
 
 - (void)openPanel {
