@@ -664,10 +664,10 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     [self.toasts addObject:t];
     [self layoutToasts];
 
-    [UIView animateWithDuration:0.22 options:UIViewAnimationOptionCurveLinear animations:^{
+    [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{
         t.alpha = 1;
         t.transform = CGAffineTransformIdentity;
-    }];
+    } completion:nil];
 
     __weak UILabel *wt = t;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -686,9 +686,9 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     for (UILabel *t in [self.toasts reverseObjectEnumerator]) {
         CGFloat w = t.frame.size.width;
         CGFloat y = baseY - idx * (h + gap);
-        [UIView animateWithDuration:0.2 options:UIViewAnimationOptionCurveLinear animations:^{
+        [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{
             t.frame = CGRectMake(ss.width - w - 16, y, w, h);
-        }];
+        } completion:nil];
         idx++;
     }
 }
@@ -696,7 +696,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 - (void)dismissToast:(UILabel *)t {
     if (!t) return;
     if (![self.toasts containsObject:t]) return;
-    [UIView animateWithDuration:0.3 options:UIViewAnimationOptionCurveLinear animations:^{
+    [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{
         t.alpha = 0;
         t.transform = CGAffineTransformMakeTranslation(0, 12);
     } completion:^(BOOL finished) {
@@ -817,7 +817,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
                             options:UIViewAnimationOptionCurveEaseInOut
                          animations:^{
             l.frame = CGRectMake(0, y, w, rowH);
-        }];
+        } completion:nil];
         y += rowH + gap;
     }
     self.statusHUD.hidden = (enabled.count == 0);
