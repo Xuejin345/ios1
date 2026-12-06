@@ -131,7 +131,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         ModeS(@"锁定目标", @[@"最近", @"最低血量", @"随机"], 0),
         ToggleS(@"静默模式", NO),
     ]);
-    MCModule *reach = Module(@"Reach", NO, @[ SliderS(@"距离", 4.0, 3.0, 6.0) ]);
+    MCModule *reach = Module(@"Hitbox", NO, @[ SliderS(@"距离", 4.0, 3.0, 6.0) ]);
     MCModule *velocity = Module(@"Velocity", NO, @[
         SliderS(@"水平抵消", 90, 0, 100),
         SliderS(@"垂直抵消", 100, 0, 100),
@@ -710,7 +710,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     }];
 }
 
-#pragma mark - 右上角状态列表（弹簧动画）
+#pragma mark - 右上角状态列表
 
 - (NSArray<MCModule *> *)enabledModulesSorted {
     NSMutableArray *arr = [NSMutableArray array];
@@ -730,13 +730,14 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 
 - (UILabel *)makeStatusLabel:(NSString *)name {
     UILabel *l = [[UILabel alloc] init];
-    l.text = [NSString stringWithFormat:@"● %@", name];
+    l.text = name;
     l.textColor = Accent();
-    l.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    l.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     l.textAlignment = NSTextAlignmentRight;
-    l.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.7];
-    l.layer.cornerRadius = 12;
-    l.clipsToBounds = YES;
+    l.layer.shadowColor = [UIColor blackColor].CGColor;
+    l.layer.shadowOpacity = 0.8;
+    l.layer.shadowRadius = 2;
+    l.layer.shadowOffset = CGSizeMake(0, 1);
     [l sizeToFit];
     return l;
 }
@@ -756,15 +757,14 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         if (![enabledNames containsObject:name]) {
             UILabel *l = self.statusLabels[name];
             [self.statusLabels removeObjectForKey:name];
-            [UIView animateWithDuration:0.25
+            [UIView animateWithDuration:0.28
                                   delay:0
-                                options:UIViewAnimationOptionCurveEaseInOut
+                                options:UIViewAnimationOptionCurveEaseOut
                              animations:^{
                 l.alpha = 0;
-                l.transform = CGAffineTransformMakeTranslation(40, 0);
+                l.transform = CGAffineTransformMakeTranslation(24, 0);
             } completion:^(BOOL finished) {
                 [l removeFromSuperview];
-                [self layoutStatusHUD];
             }];
         }
     }
@@ -775,11 +775,9 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
             self.statusLabels[m.name] = l;
             [self.statusHUD addSubview:l];
             l.alpha = 0;
-            l.transform = CGAffineTransformMakeTranslation(40, 0);
-            [UIView animateWithDuration:0.3
+            l.transform = CGAffineTransformMakeTranslation(24, 0);
+            [UIView animateWithDuration:0.32
                                   delay:0
-                 usingSpringWithDamping:0.85
-                  initialSpringVelocity:0.3
                                 options:UIViewAnimationOptionCurveEaseOut
                              animations:^{
                 l.alpha = 1;
@@ -793,14 +791,14 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
 
 - (void)layoutStatusHUD {
     NSArray *enabled = [self enabledModulesSorted];
-    CGFloat rowH = 24, gap = 4;
+    CGFloat rowH = 20, gap = 5;
 
     CGFloat maxW = 60;
     for (MCModule *m in enabled) {
         UILabel *l = self.statusLabels[m.name];
         if (!l) continue;
         [l sizeToFit];
-        maxW = MAX(maxW, l.bounds.size.width + 16);
+        maxW = MAX(maxW, l.bounds.size.width);
     }
 
     CGFloat w = maxW;
@@ -814,10 +812,8 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     for (MCModule *m in enabled) {
         UILabel *l = self.statusLabels[m.name];
         if (!l) continue;
-        [UIView animateWithDuration:0.3
+        [UIView animateWithDuration:0.32
                               delay:0
-             usingSpringWithDamping:0.85
-              initialSpringVelocity:0.3
                             options:UIViewAnimationOptionCurveEaseInOut
                          animations:^{
             l.frame = CGRectMake(0, y, w, rowH);
