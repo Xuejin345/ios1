@@ -204,8 +204,10 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
         }
         win.windowLevel = UIWindowLevelAlert + 100;
         win.backgroundColor = [UIColor clearColor];
+        win.opaque = NO;
         win.rootViewController = [[UIViewController alloc] init];
         win.rootViewController.view.backgroundColor = [UIColor clearColor];
+        win.rootViewController.view.opaque = NO;
         win.hidden = NO;
         self.window = win;
 
@@ -247,9 +249,11 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     btn.layer.borderColor = Accent().CGColor;
     btn.layer.borderWidth = 2;
     btn.layer.shadowColor = Accent().CGColor;
-    btn.layer.shadowOpacity = 0.5;
-    btn.layer.shadowRadius = 6;
+    btn.layer.shadowOpacity = 0.6;
+    btn.layer.shadowRadius = 4;
     btn.layer.shadowOffset = CGSizeZero;
+    btn.layer.shouldRasterize = YES;
+    btn.layer.rasterizationScale = [UIScreen mainScreen].scale;
 
     [btn setTitle:@"S" forState:UIControlStateNormal];
     btn.titleLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
@@ -602,6 +606,8 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     btn.frame = CGRectMake(ss.width - bw - 8, ss.height * 0.3 + count * (bh + 8), bw, bh);
     btn.layer.cornerRadius = 7;
     btn.layer.borderWidth = 1;
+    btn.layer.shouldRasterize = YES;
+    btn.layer.rasterizationScale = [UIScreen mainScreen].scale;
     btn.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     btn.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self addTapAndDragTo:btn tap:@selector(onShortcutTapGesture:)];
@@ -659,6 +665,8 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     t.layer.cornerRadius = 15;
     t.clipsToBounds = YES;
     t.userInteractionEnabled = NO;
+    t.layer.shouldRasterize = YES;
+    t.layer.rasterizationScale = [UIScreen mainScreen].scale;
     t.text = text;
     CGSize size = [text sizeWithAttributes:@{NSFontAttributeName: t.font}];
     CGFloat w = size.width + 28;
@@ -710,7 +718,7 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     }];
 }
 
-#pragma mark - 右上角状态列表
+#pragma mark - 右上角状态列表（发光）
 
 - (NSArray<MCModule *> *)enabledModulesSorted {
     NSMutableArray *arr = [NSMutableArray array];
@@ -734,10 +742,13 @@ static const void *kIsShortcutKey = &kIsShortcutKey;
     l.textColor = Accent();
     l.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
     l.textAlignment = NSTextAlignmentRight;
-    l.layer.shadowColor = [UIColor blackColor].CGColor;
-    l.layer.shadowOpacity = 0.8;
-    l.layer.shadowRadius = 2;
-    l.layer.shadowOffset = CGSizeMake(0, 1);
+    // 光污染发光效果（同色阴影，缓存渲染省性能）
+    l.layer.shadowColor = Accent().CGColor;
+    l.layer.shadowOpacity = 1.0;
+    l.layer.shadowRadius = 4.0;
+    l.layer.shadowOffset = CGSizeZero;
+    l.layer.shouldRasterize = YES;
+    l.layer.rasterizationScale = [UIScreen mainScreen].scale;
     [l sizeToFit];
     return l;
 }
